@@ -2,6 +2,8 @@ import os, time, uuid, jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import Depends, HTTPException, Request
+from fastapi.security import HTTPBearer
+bearer_scheme = HTTPBearer(auto_error=False)
 from .database import get_db
 from .models import User, RevokedToken
 
@@ -20,9 +22,12 @@ def verify(hashed, password):
 def make_token(user_id):
     return jwt.encode({"sub": str(user_id), "jti": uuid.uuid4().hex, "exp": int(time.time()) + TTL}, SECRET, "HS256")
 
-def claims(request: Request, db=Depends(get_db)):
-    header = request.headers.get("authorization", "")
-    token = header[7:] if header.startswith("Bearer ") else request.cookies.get("uplife_token", "")
+def claims(
+    request: Request,
+    bearer=Depends(bearer_scheme),
+    db=Depends(get_db)
+):
+    token = bearer.credentials if bearer else request.cookies.get("uplife_token", "")
     try:
         data = jwt.decode(token, SECRET, ["HS256"], options={"require": ["exp", "sub", "jti"]})
     except jwt.PyJWTError:
