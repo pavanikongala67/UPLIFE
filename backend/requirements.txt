@@ -5,4 +5,4 @@ alembic
 pyjwt
 argon2-cffi
 pydantic[email]
-psycopg2-binary
+psycopg[binary]
