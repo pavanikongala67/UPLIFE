@@ -2,12 +2,13 @@ from pathlib import Path
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from alembic.config import Config
 from alembic import command
 
-from .routers import auth, customers
+from .routers import auth, customers, medicines
 
 
 @asynccontextmanager
@@ -24,8 +25,20 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5500",
+        "http://localhost:5500"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(auth.router)
 app.include_router(customers.router)
+app.include_router(medicines.router)
 
 PAGE = Path(__file__).resolve().parents[2] / "frontend" / "UPLIFE_v4.html"
 

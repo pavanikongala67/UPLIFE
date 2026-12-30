@@ -1,5 +1,5 @@
 from datetime import date, datetime, timezone
-from sqlalchemy import String
+from sqlalchemy import String, ForeignKey, Date, Boolean, JSON, Text
 from sqlalchemy.orm import Mapped, mapped_column
 from .database import Base
 
@@ -20,3 +20,57 @@ class RevokedToken(Base):
     __tablename__ = "revoked_tokens"
     jti: Mapped[str] = mapped_column(String(32), primary_key=True)
     expires_at: Mapped[int]
+class Medicine(Base):
+    __tablename__ = "medicines"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=False,
+        index=True
+    )
+
+    medicine_name: Mapped[str] = mapped_column(
+        String(150),
+        nullable=False
+    )
+
+    dosage: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False
+    )
+
+    frequency: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False
+    )
+
+    start_date: Mapped[date] = mapped_column(
+        Date,
+        nullable=False
+    )
+
+    end_date: Mapped[date | None] = mapped_column(
+        Date,
+        nullable=True
+    )
+
+    reminder_times: Mapped[list] = mapped_column(
+        JSON,
+        default=list
+    )
+
+    notes: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True
+    )
+
+    is_active: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        default=lambda: datetime.now(timezone.utc)
+    )
