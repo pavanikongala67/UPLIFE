@@ -74,3 +74,62 @@ class Medicine(Base):
     created_at: Mapped[datetime] = mapped_column(
         default=lambda: datetime.now(timezone.utc)
     )
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=False,
+        index=True
+    )
+
+    title: Mapped[str] = mapped_column(
+        String(150),
+        nullable=False
+    )
+
+    message: Mapped[str] = mapped_column(
+        Text,
+        nullable=False
+    )
+
+    notification_type: Mapped[str] = mapped_column(
+        String(30),
+        nullable=False
+    )
+
+    related_type: Mapped[str | None] = mapped_column(
+        String(30),
+        nullable=True
+    )
+
+    related_id: Mapped[int | None] = mapped_column(
+        nullable=True
+    )
+
+    scheduled_for: Mapped[datetime | None] = mapped_column(
+        nullable=True
+    )
+
+    is_read: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+
+    is_sent: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+
+    sent_at: Mapped[datetime | None] = mapped_column(
+        nullable=True
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        default=lambda: datetime.now(timezone.utc)
+    )

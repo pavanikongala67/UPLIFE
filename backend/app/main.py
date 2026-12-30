@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from alembic.config import Config
 from alembic import command
 
-from .routers import auth, customers, medicines
+from .routers import auth, customers, medicines, notifications
 
 
 @asynccontextmanager
@@ -39,6 +39,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(customers.router)
 app.include_router(medicines.router)
+app.include_router(notifications.router)
 
 PAGE = Path(__file__).resolve().parents[2] / "frontend" / "UPLIFE_v4.html"
 
