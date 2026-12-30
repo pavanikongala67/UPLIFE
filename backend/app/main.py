@@ -1,3 +1,4 @@
+
 from pathlib import Path
 from contextlib import asynccontextmanager
 
@@ -8,15 +9,20 @@ from fastapi.responses import FileResponse
 from alembic.config import Config
 from alembic import command
 
-from .routers import auth, customers, medicines, notifications
+from .routers import (
+    auth,
+    customers,
+    medicines,
+    notifications,
+    documents,
+    medicine_verification,
+)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Run database migrations when the application starts
     alembic_cfg = Config("alembic.ini")
     command.upgrade(alembic_cfg, "head")
-
     yield
 
 
@@ -24,6 +30,7 @@ app = FastAPI(
     title="UPLIFE API",
     lifespan=lifespan
 )
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -36,10 +43,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 app.include_router(auth.router)
 app.include_router(customers.router)
 app.include_router(medicines.router)
 app.include_router(notifications.router)
+app.include_router(documents.router)
+app.include_router(medicine_verification.router)
+
 
 PAGE = Path(__file__).resolve().parents[2] / "frontend" / "UPLIFE_v4.html"
 

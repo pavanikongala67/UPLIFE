@@ -6,3 +6,8 @@ pyjwt
 argon2-cffi
 pydantic[email]
 psycopg[binary]
+
+python-multipart
+pymupdf
+pillow
+pytesseract
