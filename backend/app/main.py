@@ -16,6 +16,7 @@ from .routers import (
     notifications,
     documents,
     medicine_verification,
+    health_card,
 )
 
 
@@ -50,6 +51,7 @@ app.include_router(medicines.router)
 app.include_router(notifications.router)
 app.include_router(documents.router)
 app.include_router(medicine_verification.router)
+app.include_router(health_card.router)
 
 
 PAGE = Path(__file__).resolve().parents[2] / "frontend" / "UPLIFE_v4.html"
