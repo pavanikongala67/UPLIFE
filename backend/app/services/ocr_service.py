@@ -1,15 +1,29 @@
-
 from pathlib import Path
+import os
+import shutil
 
-import fitz
+import pymupdf as fitz
 import pytesseract
 from PIL import Image
 
 
-# Tesseract installation path on Windows
-pytesseract.pytesseract.tesseract_cmd = (
-    r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+# Detect the Tesseract executable automatically.
+# Supports both Windows and Linux (Render).
+tesseract_path = (
+    os.getenv("TESSERACT_CMD")
+    or shutil.which("tesseract")
 )
+
+if not tesseract_path:
+    windows_path = Path(
+        r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+    )
+
+    if windows_path.exists():
+        tesseract_path = str(windows_path)
+
+if tesseract_path:
+    pytesseract.pytesseract.tesseract_cmd = tesseract_path
 
 
 def extract_text_from_image(file_path: str) -> str:
@@ -40,11 +54,13 @@ def extract_text_from_pdf(file_path: str) -> str:
 
             if not text:
                 pix = page.get_pixmap(dpi=200)
+
                 image = Image.frombytes(
                     "RGB",
                     [pix.width, pix.height],
                     pix.samples
                 )
+
                 text = pytesseract.image_to_string(
                     image,
                     lang="eng"
@@ -63,7 +79,9 @@ def extract_document_text(file_path: str) -> str:
     path = Path(file_path)
 
     if not path.exists():
-        raise FileNotFoundError(f"Document not found: {file_path}")
+        raise FileNotFoundError(
+            f"Document not found: {file_path}"
+        )
 
     extension = path.suffix.lower()
 
