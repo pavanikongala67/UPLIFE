@@ -96,13 +96,32 @@ def get_qr_code(db: Session = Depends(get_db), user: User = Depends(current_user
 
 @router.get("/emergency/{qr_token}")
 def emergency_view(qr_token: str, db: Session = Depends(get_db)):
-    card = db.scalar(select(SmartHealthCard).where(SmartHealthCard.qr_token == qr_token))
+    card = db.scalar(
+        select(SmartHealthCard).where(
+            SmartHealthCard.qr_token == qr_token
+        )
+    )
+
     if not card:
-        raise HTTPException(404, "This Smart Health Card is invalid or unavailable.")
+        raise HTTPException(
+            status_code=404,
+            detail="This Smart Health Card is invalid or unavailable."
+        )
+
+    if not card.emergency_access_enabled:
+        raise HTTPException(
+            status_code=403,
+            detail="Emergency access is disabled for this Smart Health Card."
+        )
+
     user = db.get(User, card.user_id)
+
     if not user or not user.is_active:
-        raise HTTPException(404, "Emergency information is unavailable.")
-    # This public endpoint intentionally exposes only information needed in an emergency.
+        raise HTTPException(
+            status_code=404,
+            detail="Emergency information is unavailable."
+        )
+
     return {
         "card_id": card.card_id,
         "customer_name": user.name,
@@ -112,5 +131,9 @@ def emergency_view(qr_token: str, db: Session = Depends(get_db)):
         "medical_conditions": card.medical_conditions,
         "allergies": card.allergies,
         "current_medications": card.current_medications,
-        "emergency_contact": {"name": card.emergency_contact_name, "phone": card.emergency_contact_phone, "relationship": card.emergency_contact_relationship},
+        "emergency_contact": {
+            "name": card.emergency_contact_name,
+            "phone": card.emergency_contact_phone,
+            "relationship": card.emergency_contact_relationship
+        }
     }

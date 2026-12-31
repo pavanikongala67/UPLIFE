@@ -11,3 +11,4 @@ python-multipart
 pymupdf
 pillow
 pytesseract
+qrcode[pil]
