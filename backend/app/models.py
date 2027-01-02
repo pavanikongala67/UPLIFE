@@ -1,8 +1,8 @@
-from datetime import date, datetime, timezone
+﻿from datetime import date, datetime, timezone
 
 from sqlalchemy import (
     String, ForeignKey, Date, DateTime,
-    Boolean, JSON, Text
+    Boolean, JSON, Text, Float
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -266,3 +266,4 @@ class EmergencyLocation(Base):
         default=lambda: datetime.now(timezone.utc),
         nullable=False
     )
+
