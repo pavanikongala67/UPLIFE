@@ -3490,6 +3490,23 @@ big.addEventListener('click',function(){var on=H.classList.toggle('big');big.set
  $('closeDoctorProfile')?.addEventListener('click',()=>$('doctorProfileModal').hidden=true);
  $('doctorProfileModal')?.addEventListener('click',e=>{if(e.target.id==='doctorProfileModal')e.currentTarget.hidden=true;});
  $('doctorSearch')?.addEventListener('input',renderDoctors);$('specialtyFilter')?.addEventListener('change',renderDoctors);$('cityFilter')?.addEventListener('change',renderDoctors);$('hospitalFilter')?.addEventListener('change',renderDoctors);renderDoctors();window.UPLIFE_DOCTORS=doctors;
+ // Load the doctor directory from the FastAPI backend served by this same site.
+ (async function loadUPLIFEDoctors(){
+  try{
+   const response=await fetch('/api/doctors');
+   if(!response.ok)throw new Error('HTTP '+response.status);
+   const result=await response.json();
+   if(!Array.isArray(result.doctors))throw new Error('Unexpected doctor API response');
+   const live=result.doctors.filter(d=>!d.status||String(d.status).toLowerCase()==='active').map(d=>({
+    ...d,id:String(d.id||d.doctor_id||''),name:d.name||d.full_name||'Doctor',
+    specialty:d.specialty||d.specialization||'General Medicine',
+    role:d.role||d.qualification||d.qualifications||'Doctor',
+    years:Number(d.years??d.experience??0),city:d.city||'Hyderabad',
+    hospital:d.hospital||d.hospital_name||'Hospital details not listed',source:d.source||'',demo:false
+   }));
+   if(live.length){doctors.splice(0,doctors.length,...live);window.UPLIFE_DOCTORS=doctors;renderDoctors();}
+  }catch(error){console.warn('UPLIFE doctor API unavailable; showing the existing directory fallback.',error);}
+ })();
  let latestBookingId=null;
  function timeline(lead){const stages=['Request submitted','Doctor approved','Check-up scheduled','Check-up completed'];const current=stages.indexOf(lead.status);return '<div class="status-steps">'+stages.map((st,i)=>`<span class="${i<current?'done':i===current?'current':''}">${i+1}. ${st}</span>`).join('')+'</div>';}
  function renderCustomerTrack(lead){$('customerTrackResult').innerHTML=`<div class="workflow-card"><h3>${esc(lead.doctor)} · ${esc(lead.specialty)}</h3><p><strong>Reference:</strong> ${esc(lead.id)} · <strong>Current status:</strong> ${esc(lead.status)}</p>${timeline(lead)}<p class="workflow-note">Appointment time: ${esc(lead.slot)}. UPLIFE referral source is recorded for this request.</p></div>`;}
@@ -5508,15 +5525,21 @@ restoreAmbulanceTracking();
  $('cityFilter')?.addEventListener('change',()=>{setTimeout(()=>{updateHospitalFilters();renderAppointments();},0);});
  $('specialtyFilter')?.addEventListener('change',()=>setTimeout(updateHospitalFilters,0));
  $('doctorSearch')?.addEventListener('input',()=>setTimeout(updateHospitalFilters,0));
- $('confirmAppointment')?.addEventListener('click',()=>{
+ $('confirmAppointment')?.addEventListener('click',async()=>{
   if(!activeDoctor||!selectedSlot)return;
   const patient=$('appointmentPatient').value.trim(),phone=$('appointmentPhone').value.trim(),date=$('appointmentDate').value;
   if(!patient||!phone||phone.replace(/\D/g,'').length<10||!date){$('appointmentMessage').textContent='Please enter the patient name, a valid mobile number and appointment date.';return;}
-  if(booked(date,activeDoctor.id,selectedSlot)){renderSlots();$('appointmentMessage').textContent='This demonstration slot has just been requested. Please choose another slot.';return;}
-  const digits=phone.replace(/\D/g,'');const item={id:'UPL-'+Date.now().toString(36).toUpperCase(),doctorId:activeDoctor.id,doctor:activeDoctor.name,specialty:activeDoctor.specialty,hospital:activeDoctor.hospital,city:activeDoctor.city,patient,phoneMasked:'•••• '+digits.slice(-4),date,time:selectedSlot,status:'Pending hospital confirmation',createdAt:new Date().toISOString()};
-  const rows=getBookings();rows.push(item);saveBookings(rows);
-  $('appointmentMessage').innerHTML=`<strong>Request saved — not yet confirmed.</strong><br>Doctor: ${esc(item.doctor)}<br>Specialisation: ${esc(item.specialty)}<br>Hospital: ${esc(item.hospital)}, ${esc(item.city)}<br>Date: ${esc(item.date)} · Time: ${esc(item.time)}<br>Reference: ${esc(item.id)}<br>Booking status: Pending hospital confirmation. Contact the hospital/UPLIFE to confirm before travelling.`;
-  $('confirmAppointment').disabled=true;renderSlots();renderAppointments();
+  if(booked(date,activeDoctor.id,selectedSlot)){renderSlots();$('appointmentMessage').textContent='This slot is already requested in this browser. Please choose another slot.';return;}
+  const digits=phone.replace(/\D/g,'');const button=$('confirmAppointment');button.disabled=true;$('appointmentMessage').textContent='Sending your appointment request to UPLIFE…';
+  try{
+   const response=await fetch('/api/appointments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:patient,phone:digits,doctor_id:activeDoctor.id,appointment_date:date,purpose:'Consultation at '+activeDoctor.hospital+'; preferred time: '+selectedSlot})});
+   const result=await response.json();if(!response.ok||result.success===false)throw new Error(result.detail||result.message||'The server could not save this request.');
+   const saved=result.appointment||{};const item={id:saved.id||('UPL-'+Date.now().toString(36).toUpperCase()),doctorId:activeDoctor.id,doctor:activeDoctor.name,specialty:activeDoctor.specialty,hospital:activeDoctor.hospital,city:activeDoctor.city,patient,phoneMasked:'•••• '+digits.slice(-4),date,time:selectedSlot,status:saved.status||'Pending',createdAt:saved.created_at||new Date().toISOString()};
+   const rows=getBookings();rows.push(item);saveBookings(rows);
+   $('appointmentMessage').innerHTML=`<strong>Appointment request sent to UPLIFE — not yet confirmed.</strong><br>Doctor: ${esc(item.doctor)}<br>Specialisation: ${esc(item.specialty)}<br>Hospital: ${esc(item.hospital)}, ${esc(item.city)}<br>Date: ${esc(item.date)} · Preferred time: ${esc(item.time)}<br>Reference: ${esc(item.id)}<br>Status: ${esc(item.status)}. The hospital/UPLIFE must confirm before you travel.`;
+   renderSlots();renderAppointments();
+  }catch(error){$('appointmentMessage').textContent='Could not send the request to UPLIFE: '+error.message+' Check that the UPLIFE backend is running.';}
+  finally{button.disabled=false;}
  });
  $('closeAppointment')?.addEventListener('click',()=>$('appointmentModal').hidden=true);
  $('appointmentModal')?.addEventListener('click',e=>{if(e.target.id==='appointmentModal')e.currentTarget.hidden=true;});
@@ -5527,7 +5550,7 @@ restoreAmbulanceTracking();
   if(select)select.innerHTML='<option value="">Select a hospital</option>'+demoHospitals.map(h=>`<option value="${esc(h.name)}">${esc(h.name)}</option>`).join('');
  }
  $('nearbyHospitalGrid')?.addEventListener('click',e=>{const b=e.target.closest('[data-demo-hospital]');if(!b)return;const h=demoHospitals[Number(b.dataset.demoHospital)];if(!h)return;$('cityFilter').value='Hyderabad';$('cityFilter').dispatchEvent(new Event('change'));setTimeout(()=>{updateHospitalFilters();$('hospitalFilter').value=h.name;$('hospitalFilter').dispatchEvent(new Event('change'));mapHospital(h.name,h.city);},80);document.querySelectorAll('.nearby-hospital-card').forEach(x=>x.classList.toggle('active',x===b));if($('leadHospital'))$('leadHospital').value=h.name;});
- $('hospitalLeadForm')?.addEventListener('submit',e=>{e.preventDefault();const name=$('leadPatientName').value.trim(),phone=$('leadPatientPhone').value.trim(),hospital=$('leadHospital').value,date=$('leadVisitDate').value,purpose=$('leadVisitPurpose').value;if(!name||phone.replace(/\D/g,'').length<10||!hospital||!date||!purpose||!$('leadConsent').checked){$('hospitalLeadMessage').textContent='Please complete all required fields and provide consent.';return;}const digits=phone.replace(/\D/g,'');const ref='UPL-LEAD-'+Date.now().toString(36).toUpperCase();let rows=[];try{rows=JSON.parse(localStorage.getItem('uplife_demo_hospital_leads')||'[]')}catch(_){}rows.push({ref,name,hospital,date,purpose,phoneMasked:'•••• '+digits.slice(-4),consent:true,status:'Demo enquiry · not sent to UPLIFE'});try{localStorage.setItem('uplife_demo_hospital_leads',JSON.stringify(rows));const adminRows=JSON.parse(localStorage.getItem('uplife_demo_leads')||'[]');adminRows.push({id:ref,type:'hospital_visit',customer:name,phone:'•••• '+digits.slice(-4),doctor:hospital,specialty:purpose,slot:date,status:'Request submitted',createdAt:new Date().toISOString(),history:[{status:'Request submitted',at:new Date().toISOString()}],consent:true});localStorage.setItem('uplife_demo_leads',JSON.stringify(adminRows));}catch(_){}$('hospitalLeadMessage').innerHTML=`<strong>Demo enquiry captured in this browser.</strong><br>Reference: ${esc(ref)}<br>Preferred hospital: ${esc(hospital)}<br>Status: Not sent to UPLIFE. Connect a secure backend/CRM to receive and follow up real leads.`;$('hospitalLeadForm').reset();});
+ $('hospitalLeadForm')?.addEventListener('submit',async e=>{e.preventDefault();const name=$('leadPatientName').value.trim(),phone=$('leadPatientPhone').value.trim(),hospital=$('leadHospital').value,date=$('leadVisitDate').value,purpose=$('leadVisitPurpose').value;if(!name||phone.replace(/\D/g,'').length<10||!hospital||!date||!purpose||!$('leadConsent').checked){$('hospitalLeadMessage').textContent='Please complete all required fields and provide consent.';return;}const digits=phone.replace(/\D/g,'');const submitButton=$('hospitalLeadForm').querySelector('[type="submit"]');if(submitButton)submitButton.disabled=true;$('hospitalLeadMessage').textContent='Sending your enquiry to UPLIFE…';try{const response=await fetch('/api/enquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mobile:digits,hospital,visitDate:date,purpose,consent:true})});const result=await response.json();if(!response.ok||result.success===false)throw new Error(result.detail||result.message||'The server could not save this enquiry.');const saved=result.enquiry||result.lead||{};const ref=saved.id||saved.ref||('UPL-LEAD-'+Date.now().toString(36).toUpperCase());let rows=[];try{rows=JSON.parse(localStorage.getItem('uplife_demo_hospital_leads')||'[]')}catch(_){}rows.push({ref,name,hospital,date,purpose,phoneMasked:'•••• '+digits.slice(-4),consent:true,status:'Submitted to UPLIFE'});try{localStorage.setItem('uplife_demo_hospital_leads',JSON.stringify(rows));const adminRows=JSON.parse(localStorage.getItem('uplife_demo_leads')||'[]');adminRows.push({id:ref,type:'hospital_visit',customer:name,phone:'•••• '+digits.slice(-4),doctor:hospital,specialty:purpose,slot:date,status:'Request submitted',createdAt:new Date().toISOString(),history:[{status:'Request submitted',at:new Date().toISOString()}],consent:true});localStorage.setItem('uplife_demo_leads',JSON.stringify(adminRows));}catch(_){}$('hospitalLeadMessage').innerHTML=`<strong>Enquiry sent to UPLIFE — awaiting staff follow-up.</strong><br>Reference: ${esc(ref)}<br>Preferred hospital: ${esc(hospital)}<br>Status: Submitted; this is not a confirmed appointment.`;$('hospitalLeadForm').reset();}catch(error){$('hospitalLeadMessage').textContent='Could not send the enquiry to UPLIFE: '+error.message+' Check that the UPLIFE backend is running.';}finally{if(submitButton)submitButton.disabled=false;}});
  const today=new Date().toISOString().slice(0,10);if($('leadVisitDate'))$('leadVisitDate').min=today;
  renderNearbyHospitals();updateHospitalFilters();renderAppointments();
  const grid=$('doctorGrid');if(grid)new MutationObserver(()=>{updateHospitalFilters();}).observe(grid,{childList:true,subtree:true});
