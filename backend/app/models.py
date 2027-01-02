@@ -103,7 +103,6 @@ class Document(Base):
         nullable=False
     )
 
-
 class SmartHealthCard(Base):
     __tablename__ = "smart_health_cards"
 
@@ -133,4 +132,137 @@ class SmartHealthCard(Base):
     updated_at: Mapped[datetime] = mapped_column(
         default=lambda: datetime.now(timezone.utc),
         onupdate=lambda: datetime.now(timezone.utc)
+    )
+
+class EmergencyContact(Base):
+    __tablename__ = "emergency_contacts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+
+    contact_name: Mapped[str] = mapped_column(
+        String(120), nullable=False
+    )
+
+    phone: Mapped[str] = mapped_column(
+        String(20), nullable=False
+    )
+
+    relationship_label: Mapped[str | None] = mapped_column(
+        String(50), nullable=True
+    )
+
+    is_primary: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
+
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, default=True, nullable=False
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False
+    )
+
+
+class EmergencyEvent(Base):
+    __tablename__ = "emergency_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+
+    emergency_number: Mapped[str] = mapped_column(
+        String(3), nullable=False
+    )
+
+    status: Mapped[str] = mapped_column(
+        String(40), default="requested", nullable=False
+    )
+
+    latitude: Mapped[float | None] = mapped_column(
+        Float, nullable=True
+    )
+
+    longitude: Mapped[float | None] = mapped_column(
+        Float, nullable=True
+    )
+
+    location_text: Mapped[str | None] = mapped_column(
+        Text, nullable=True
+    )
+
+    call_requested_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False
+    )
+
+    provider_name: Mapped[str | None] = mapped_column(
+        String(100), nullable=True
+    )
+
+    provider_reference: Mapped[str | None] = mapped_column(
+        String(150), nullable=True
+    )
+
+    vehicle_status: Mapped[str | None] = mapped_column(
+        String(100), nullable=True
+    )
+
+    eta_minutes: Mapped[int | None] = mapped_column(
+        nullable=True
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False
+    )
+
+
+class EmergencyLocation(Base):
+    __tablename__ = "emergency_locations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("emergency_events.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+
+    latitude: Mapped[float] = mapped_column(
+        Float, nullable=False
+    )
+
+    longitude: Mapped[float] = mapped_column(
+        Float, nullable=False
+    )
+
+    accuracy_m: Mapped[float | None] = mapped_column(
+        Float, nullable=True
+    )
+
+    captured_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False
     )

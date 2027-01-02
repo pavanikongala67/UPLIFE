@@ -4761,7 +4761,41 @@ function uxDrawMap() {
         ux.map.jumpTo({center:[p[1], p[0]]});
     }
 }
+let lastEmergencyLocationSent = 0;
 
+async function recordEmergencyLocation(lat, lng, accuracy) {
+    const eventId = sessionStorage.getItem('uplifeCurrentEmergencyEventId');
+
+    if (!eventId) return;
+
+    const now = Date.now();
+    if (now - lastEmergencyLocationSent < 10000) return;
+
+    lastEmergencyLocationSent = now;
+
+    try {
+        const response = await fetch(
+            `/api/emergency/events/${eventId}/location`,
+            {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    latitude: lat,
+                    longitude: lng,
+                    accuracy_m: accuracy,
+                    location_text: 'Live GPS update'
+                })
+            }
+        );
+
+        if (!response.ok) {
+            console.error('GPS backend update failed:', await response.text());
+        }
+    } catch (error) {
+        console.error('GPS update error:', error);
+    }
+}
 function uxSetPosition(lat, lng, acc, sample) {
     ux.pos = {lat:lat, lng:lng, acc:acc, sample:!!sample};
     currentLocationLink = sample ? '' : 'https://www.google.com/maps?q=' + lat.toFixed(6) + ',' + lng.toFixed(6);
@@ -4770,8 +4804,12 @@ function uxSetPosition(lat, lng, acc, sample) {
     el('uxLoc').textContent = text;
     el('uxGmap').hidden = !!sample;
     el('locationStatus').textContent = sample ? 'Sample' : 'Found ✓';
-    if (!sample) el('uxGmap').href = currentLocationLink;
+        if (!sample) el('uxGmap').href = currentLocationLink;
     uxDrawMap();
+
+    if (!sample) {
+        recordEmergencyLocation(lat, lng, acc);
+    }
 }
 
 function shareLiveLocation() {
@@ -4874,9 +4912,66 @@ function restoreAmbulanceTracking() {
 
 el('uxDemoBar').hidden = !UPLIFE_DEMO;
 el('uxDemoTag').textContent = UPLIFE_DEMO ? ' (DEMO)' : '';
-el('uxCall108').addEventListener('click', e => {
-    showAmbulanceTracking();
-    el('uxTracker').scrollIntoView({block:'start'});
+async function recordSOSBackendEvent(number) {
+    const position = ux.pos && !ux.pos.sample ? ux.pos : null;
+
+    const response = await fetch('/api/emergency/events', {
+        method: 'POST',
+        credentials: 'same-origin',
+        keepalive: true,
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            emergency_number: number,
+            latitude: position ? position.lat : null,
+            longitude: position ? position.lng : null,
+            location_text: position
+                ? 'GPS location captured'
+                : 'GPS location unavailable'
+        })
+    });
+
+    if (!response.ok) {
+        throw new Error('Could not record SOS event.');
+    }
+
+    const event = await response.json();
+
+    sessionStorage.setItem(
+        'uplifeCurrentEmergencyEventId',
+        event.id
+    );
+}
+
+el('uxCall108').addEventListener('click', async (e) => {
+    e.preventDefault();
+
+    try {
+        await recordSOSBackendEvent('108');
+
+        const eventId = sessionStorage.getItem(
+            'uplifeCurrentEmergencyEventId'
+        );
+
+        await sendAlert();
+        showAmbulanceTracking();
+        el('uxTracker').scrollIntoView({block:'start'});
+
+    } catch (error) {
+        console.error('SOS error:', error);
+        alert('Emergency request failed. Please call 108 directly.');
+    }
+});
+
+el('uxCall112').addEventListener('click', async (e) => {
+    e.preventDefault();
+
+    try {
+        await recordSOSBackendEvent('112');
+        await sendAlert();
+    } catch (error) {
+        console.error('SOS error:', error);
+        alert('Emergency request failed. Please call 112 directly.');
+    }
 });
 el('uxConfirm').addEventListener('click', () => {
     uxStep(2, 'now', 'Confirmed by you ' + uxNow());
@@ -4932,27 +5027,72 @@ el('uxLayer').addEventListener('click', () => {
 
 // REGISTRATION
 
-document.getElementById('registerForm').addEventListener('submit', function(event) {
+document.getElementById('registerForm').addEventListener('submit', async function(event) {
     event.preventDefault();
 
     const details = {
-        name: document.getElementById('userName').value,
-        phone: document.getElementById('userPhone').value,
-        contactName: document.getElementById('contactName').value,
-        contactPhone: document.getElementById('contactPhone').value,
-        altPhone: document.getElementById('altPhone').value
+        name: document.getElementById('userName').value.trim(),
+        phone: document.getElementById('userPhone').value.trim(),
+        contactName: document.getElementById('contactName').value.trim(),
+        contactPhone: document.getElementById('contactPhone').value.trim(),
+        altPhone: document.getElementById('altPhone').value.trim()
     };
 
     localStorage.setItem('uplifeUser', JSON.stringify(details));
 
-    document.getElementById('registerMessage').textContent =
-        'Registration details saved successfully!';
+    const message = document.getElementById('registerMessage');
+    message.textContent = 'Saving emergency contacts...';
+
+    try {
+        const response = await fetch('/api/emergency/contacts', {
+            method: 'GET',
+            credentials: 'same-origin'
+        });
+
+        if (!response.ok) throw new Error('Please log in again.');
+
+        const existing = await response.json();
+
+        const contacts = [
+            {
+                contact_name: details.contactName,
+                phone: details.contactPhone,
+                relationship_label: 'Family',
+                is_primary: true
+            }
+        ];
+
+        if (details.altPhone && details.altPhone !== details.contactPhone) {
+            contacts.push({
+                contact_name: 'Alternative Contact',
+                phone: details.altPhone,
+                relationship_label: 'Family',
+                is_primary: false
+            });
+        }
+
+        for (const contact of contacts) {
+            if (existing.some(c => c.phone === contact.phone)) continue;
+
+            const saved = await fetch('/api/emergency/contacts', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(contact)
+            });
+
+            if (!saved.ok) throw new Error('Could not save all contacts.');
+        }
+
+        message.textContent = 'Emergency contacts saved successfully!';
+    } catch (error) {
+        message.textContent = 'Saved locally, but backend sync failed: ' + error.message;
+    }
 
     this.reset();
     updateContactInfo();
-    setTimeout(() => emergencyShowPage('emergencyDashboard'), 900);
+    setTimeout(() => emergencyShowPage('emergencyDashboard'), 1500);
 });
-
 // DISPLAY EMERGENCY CONTACT
 
 function updateContactInfo() {
@@ -4987,42 +5127,73 @@ function uxFamilyNumbers() {
 }
 
 async function sendAlert() {
-    const user = JSON.parse(localStorage.getItem('uplifeUser') || 'null') || {};
-    const account = uxAccount();
     const message = document.getElementById('alertMessage');
-    const numbers = uxFamilyNumbers();
 
-    if (!numbers.length) {
-        emergencyShowPage('emergencyRegister');
-        document.getElementById('registerMessage').textContent = 'Add a family contact first, then tap Alert My Family again.';
+    const eventId = sessionStorage.getItem(
+        'uplifeCurrentEmergencyEventId'
+    );
+
+    if (!eventId) {
+        message.textContent =
+            'Please record an SOS event using Call 108 or Call 112 first.';
         return;
     }
 
-    if (!currentLocationLink && navigator.geolocation) {
-        message.textContent = 'Getting your location...';
-        try {
-            const p = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, {enableHighAccuracy:true, timeout:8000}));
-            currentLocationLink = 'https://www.google.com/maps?q=' + p.coords.latitude + ',' + p.coords.longitude;
-        } catch (error) {}
+    message.textContent = 'Preparing family emergency alert...';
+
+    try {
+        const response = await fetch(
+            '/api/emergency/events/' + eventId + '/alert-family',
+            {
+                method: 'POST',
+                credentials: 'same-origin'
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || 'Could not prepare family alert.');
+        }
+
+        const contacts = result.contacts || [];
+
+        if (!contacts.length) {
+            throw new Error('No emergency contacts registered.');
+        }
+
+        const alertText = result.alert_text;
+
+        const ios = /iPhone|iPad/.test(navigator.userAgent);
+
+        const link = number =>
+            (ios ? 'sms:' + number + '&' : 'sms:' + number + '?') +
+            'body=' + encodeURIComponent(alertText);
+
+        message.textContent =
+            'Emergency alert prepared. Select a contact and press Send:';
+
+        contacts.forEach(contact => {
+            const a = document.createElement('a');
+            a.href = link(contact.phone);
+            a.textContent =
+                'Send to ' + contact.contact_name +
+                ' (' + contact.phone + ')';
+
+            a.style.cssText =
+                'display:block;margin-top:8px;font-weight:700';
+
+            message.appendChild(a);
+        });
+
+        message.appendChild(document.createTextNode(
+            ' Alert delivery status: ' + result.delivery_status
+        ));
+
+    } catch (error) {
+        message.textContent = 'Family alert error: ' + error.message;
     }
-
-    const alertText = (UPLIFE_DEMO ? 'TEST ONLY. ' : '') + 'EMERGENCY ALERT! ' + (user.name || account.name || 'A family member') +
-        ' needs emergency help.' + (user.phone ? ' Phone: ' + user.phone + '.' : '') + ' Location: ' + (currentLocationLink || 'not available, please call');
-    const ios = /iPhone|iPad/.test(navigator.userAgent);
-    const link = to => (ios && to.includes(',') ? 'sms:/open?addresses=' + to + '&' : 'sms:' + to + (ios ? '&' : '?')) + 'body=' + encodeURIComponent(alertText);
-
-    message.textContent = 'Opening your messaging app for ' + numbers.join(' and ') + '. Press Send to deliver the alert.';
-    if (numbers.length > 1) numbers.forEach(n => {
-        const a = document.createElement('a');
-        a.href = link(n);
-        a.textContent = 'Send only to ' + n;
-        a.style.cssText = 'display:block;margin-top:8px;font-weight:700';
-        message.appendChild(a);
-    });
-    window.location.href = link(numbers.join(','));
 }
-
-
 
 // FIRST AID INSTRUCTIONS
 

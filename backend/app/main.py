@@ -17,8 +17,8 @@ from .routers import (
     documents,
     medicine_verification,
     health_card,
+    emergency,
 )
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -54,6 +54,7 @@ app.include_router(notifications.router)
 app.include_router(documents.router)
 app.include_router(medicine_verification.router)
 app.include_router(health_card.router)
+app.include_router(emergency.router)
 
 
 PAGE = Path(__file__).resolve().parents[2] / "frontend" / "UPLIFE_v4.html"
