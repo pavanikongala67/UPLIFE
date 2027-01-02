@@ -1,4 +1,4 @@
-
+﻿
 from pathlib import Path
 from contextlib import asynccontextmanager
 
@@ -10,6 +10,7 @@ from alembic.config import Config
 from alembic import command
 
 from .routers import (
+    doctor_directory,
     auth,
     customers,
     medicines,
@@ -22,8 +23,6 @@ from .routers import (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    alembic_cfg = Config("alembic.ini")
-    command.upgrade(alembic_cfg, "head")
     yield
 
 
@@ -55,6 +54,7 @@ app.include_router(documents.router)
 app.include_router(medicine_verification.router)
 app.include_router(health_card.router)
 app.include_router(emergency.router)
+app.include_router(doctor_directory.router)
 
 
 PAGE = Path(__file__).resolve().parents[2] / "frontend" / "UPLIFE_v4.html"
@@ -63,4 +63,6 @@ PAGE = Path(__file__).resolve().parents[2] / "frontend" / "UPLIFE_v4.html"
 @app.get("/", include_in_schema=False)
 def home():
     return FileResponse(PAGE)
+
+
 

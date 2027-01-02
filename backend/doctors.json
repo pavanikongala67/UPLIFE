@@ -1,0 +1,48 @@
+[
+  {
+    "id": "DOC001",
+    "name": "Dr. Ananya Rao",
+    "specialization": "Cardiology",
+    "qualification": "MD, DM Cardiology",
+    "experience": 8,
+    "hospital": "UPLIFE Partner Hospital",
+    "city": "Hyderabad",
+    "consultationFee": 800,
+    "availability": [
+      {
+        "day": "Monday",
+        "startTime": "10:00",
+        "endTime": "14:00"
+      },
+      {
+        "day": "Wednesday",
+        "startTime": "10:00",
+        "endTime": "14:00"
+      }
+    ],
+    "status": "Active"
+  },
+  {
+    "id": "DOC002",
+    "name": "Dr. Rahul Sharma",
+    "specialization": "Dermatology",
+    "qualification": "MD Dermatology",
+    "experience": 5,
+    "hospital": "UPLIFE Partner Hospital",
+    "city": "Hyderabad",
+    "consultationFee": 500,
+    "availability": [
+      {
+        "day": "Tuesday",
+        "startTime": "09:00",
+        "endTime": "13:00"
+      },
+      {
+        "day": "Thursday",
+        "startTime": "09:00",
+        "endTime": "13:00"
+      }
+    ],
+    "status": "Active"
+  }
+]

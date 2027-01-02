@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+﻿from datetime import date, datetime, timezone
 
 from sqlalchemy import (
     String, ForeignKey, Date, DateTime,
@@ -266,3 +266,4 @@ class EmergencyLocation(Base):
         default=lambda: datetime.now(timezone.utc),
         nullable=False
     )
+
